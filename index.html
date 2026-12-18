@@ -380,4 +380,382 @@
     const LANES = [-LANE_WIDTH, 0, LANE_WIDTH];
     let threeReady = false;
     let coinGeo = null, coinMat = null;
-    const enemyColors = [0xdc2626, 0xea580c, 0x7c3aed, 0xca8a04, 0xdb2777,
+    const enemyColors = [0xdc2626, 0xea580c, 0x7c3aed, 0xca8a04, 0xdb2777, 0x334155];
+
+    function createCar(bodyColor, isPlayer = false) {
+      const car = new THREE.Group();
+      const chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.65, 3.6),
+        new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.2, roughness: 0.35 })
+      );
+      chassis.position.y = 0.55;
+      chassis.castShadow = true;
+      car.add(chassis);
+
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.55, 1.9),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.2 })
+      );
+      cabin.position.set(0, 1.1, isPlayer ? 0.15 : -0.15);
+      cabin.castShadow = true;
+      car.add(cabin);
+
+      const lightGeo = new THREE.BoxGeometry(0.35, 0.18, 0.1);
+      const frontLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const backLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+      [-0.55, 0.55].forEach(x => {
+        const fLight = new THREE.Mesh(lightGeo, frontLightMat);
+        fLight.position.set(x, 0.55, -1.81);
+        car.add(fLight);
+
+        const bLight = new THREE.Mesh(lightGeo, backLightMat);
+        bLight.position.set(x, 0.55, 1.81);
+        car.add(bLight);
+      });
+
+      const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.25, 14);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
+      wheelGeo.rotateZ(Math.PI / 2);
+
+      [[-0.9, -1.1], [0.9, -1.1], [-0.9, 1.1], [0.9, 1.1]].forEach(([wx, wz]) => {
+        const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+        wheel.position.set(wx, 0.36, wz);
+        car.add(wheel);
+      });
+
+      return car;
+    }
+
+    function createTree() {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.36, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+      );
+      trunk.position.y = 1.1;
+      tree.add(trunk);
+
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(1.7, 4.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 })
+      );
+      crown.position.y = 3.8;
+      tree.add(crown);
+      return tree;
+    }
+
+    function initThree() {
+      if (typeof THREE === 'undefined') {
+        showError('3D kütüphanesi (Three.js) yüklenemedi. Ağ bağlantısını kontrol et.');
+        return;
+      }
+      try {
+        const container = document.getElementById('game-container');
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x93c5fd);
+        scene.fog = new THREE.Fog(0xbae6fd, 70, 210);
+
+        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 240);
+        camera.position.set(0, 5.4, 9.8);
+        camera.lookAt(0, 1.2, -16);
+
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x4ade80, 1.05);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+        dirLight.position.set(16, 30, 18);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        const road = new THREE.Mesh(
+          new THREE.PlaneGeometry(12, 320),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
+        );
+        road.rotation.x = -Math.PI / 2;
+        road.position.z = -120;
+        road.receiveShadow = true;
+        scene.add(road);
+
+        const ground = new THREE.Mesh(
+          new THREE.PlaneGeometry(340, 320),
+          new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.95 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.set(0, -0.05, -120);
+        scene.add(ground);
+
+        const railGeo = new THREE.BoxGeometry(0.45, 0.85, 320);
+        const railMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.2, roughness: 0.4 });
+        const leftRail = new THREE.Mesh(railGeo, railMat);
+        leftRail.position.set(-5.8, 0.42, -120);
+        scene.add(leftRail);
+
+        const rightRail = new THREE.Mesh(railGeo, railMat);
+        rightRail.position.set(5.8, 0.42, -120);
+        scene.add(rightRail);
+
+        const lineGeo = new THREE.BoxGeometry(0.22, 0.05, 3.6);
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        laneLines = [];
+        for (let z = 12; z > -210; z -= 8.5) {
+          [-LANE_WIDTH / 2, LANE_WIDTH / 2].forEach(x => {
+            const line = new THREE.Mesh(lineGeo, lineMat);
+            line.position.set(x, 0.03, z);
+            scene.add(line);
+            laneLines.push(line);
+          });
+        }
+
+        scenery = [];
+        for (let z = 6; z > -200; z -= 18) {
+          [-10.5, 10.5].forEach(x => {
+            const tree = createTree();
+            tree.position.set(x + (Math.random() * 2.5 - 1.25), 0, z);
+            const scale = 0.8 + Math.random() * 0.5;
+            tree.scale.set(scale, scale, scale);
+            scene.add(tree);
+            scenery.push(tree);
+          });
+        }
+
+        playerCar = createCar(0x0284c7, true);
+        playerCar.position.set(0, 0, 2);
+        scene.add(playerCar);
+
+        coinGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.18, 18);
+        coinGeo.rotateX(Math.PI / 2);
+        coinMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xca8a04,
+          emissiveIntensity: 0.35,
+          metalness: 0.6,
+          roughness: 0.25
+        });
+
+        threeReady = true;
+      } catch (err) {
+        showError('WebGL başlatılamadı: ' + (err && err.message ? err.message : 'Bilinmeyen hata'));
+      }
+    }
+
+    function spawnWave() {
+      if (!threeReady) return;
+      const availableLanes = [0, 1, 2];
+      const openLane = availableLanes.splice(Math.floor(Math.random() * 3), 1)[0];
+
+      if (Math.random() < 0.7) {
+        const coin = new THREE.Mesh(coinGeo, coinMat);
+        coin.position.set(LANES[openLane], 0.95, -165);
+        scene.add(coin);
+        coins.push(coin);
+      }
+
+      const blockCount = Math.random() < 0.55 ? 2 : 1;
+      for (let i = 0; i < blockCount; i++) {
+        const laneIdx = availableLanes[i];
+        const color = enemyColors[Math.floor(Math.random() * enemyColors.length)];
+        const enemy = createCar(color, false);
+        enemy.position.set(LANES[laneIdx], 0, -165 - (Math.random() * 8));
+        scene.add(enemy);
+        enemies.push(enemy);
+      }
+    }
+
+    function moveLeft() {
+      if (!isPlaying) return;
+      if (currentLane > 0) {
+        currentLane--;
+        playSound('move');
+      }
+    }
+
+    function moveRight() {
+      if (!isPlaying) return;
+      if (currentLane < 2) {
+        currentLane++;
+        playSound('move');
+      }
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (isRewardOpen && (e.key === 'Enter' || e.key === ' ')) {
+        continueBtn.click();
+        return;
+      }
+      if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft();
+      if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight();
+    });
+
+    let touchStartX = 0;
+    window.addEventListener('touchstart', (e) => {
+      if (!isPlaying || !e.touches.length) return;
+      touchStartX = e.touches[0].clientX;
+    }, { passive: true });
+
+    window.addEventListener('touchend', (e) => {
+      if (!isPlaying || !e.changedTouches.length) return;
+      const touchEndX = e.changedTouches[0].clientX;
+      const diffX = touchEndX - touchStartX;
+      if (Math.abs(diffX) > 25) {
+        if (diffX < 0) moveLeft();
+        else moveRight();
+      } else {
+        if (touchEndX < window.innerWidth / 2) moveLeft();
+        else moveRight();
+      }
+    }, { passive: true });
+
+    function startGame() {
+      ensureAudio();
+      if (!threeReady) initThree();
+
+      if (threeReady) {
+        enemies.forEach(e => scene.remove(e));
+        coins.forEach(c => scene.remove(c));
+        enemies = [];
+        coins = [];
+        playerCar.position.x = 0;
+        playerCar.rotation.z = 0;
+        playerCar.rotation.y = 0;
+      }
+
+      currentLane = 1;
+      score = 0;
+      gold = 0;
+      lastRewardGold = 0;
+      isRewardOpen = false;
+      currentSpeed = baseSpeed;
+      spawnTimer = 0;
+
+      scoreEl.textContent = '0';
+      goldEl.textContent = '0';
+      rewardModal.classList.add('hidden');
+      overlay.classList.add('hidden');
+      isPlaying = true;
+    }
+
+    function gameOver() {
+      isPlaying = false;
+      isRewardOpen = false;
+      rewardModal.classList.add('hidden');
+      playSound('crash');
+
+      const finalScoreInt = Math.floor(score);
+      if (finalScoreInt > bestScore) {
+        bestScore = finalScoreInt;
+        saveBestScore(bestScore);
+      }
+
+      overlayTitle.textContent = 'KAZA YAPTIN!';
+      overlayDesc.textContent = 'Trafik çok yoğundu. Tekrar deneyip rekorunu kırmaya hazır mısın?';
+      document.getElementById('final-score').textContent = finalScoreInt;
+      document.getElementById('final-gold').textContent = gold;
+      document.getElementById('best-score').textContent = bestScore;
+      finalStats.style.display = 'block';
+      startBtn.textContent = 'TEKRAR OYNA';
+      overlay.classList.remove('hidden');
+    }
+
+    startBtn.addEventListener('click', startGame);
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      if (isPlaying && threeReady) {
+        currentSpeed += 0.00018;
+        score += currentSpeed * 0.4;
+        scoreEl.textContent = Math.floor(score);
+
+        const targetX = LANES[currentLane];
+        const diffX = targetX - playerCar.position.x;
+        playerCar.position.x += diffX * 0.18;
+        playerCar.rotation.z = -diffX * 0.08;
+        playerCar.rotation.y = -diffX * 0.06;
+
+        laneLines.forEach(line => {
+          line.position.z += currentSpeed;
+          if (line.position.z > 16) line.position.z -= 221;
+        });
+
+        scenery.forEach(item => {
+          item.position.z += currentSpeed;
+          if (item.position.z > 18) item.position.z -= 216;
+        });
+
+        spawnTimer += currentSpeed;
+        if (spawnTimer > 36) {
+          spawnWave();
+          spawnTimer = 0;
+        }
+
+        for (let i = enemies.length - 1; i >= 0; i--) {
+          const enemy = enemies[i];
+          enemy.position.z += currentSpeed * 0.68;
+
+          const dz = Math.abs(enemy.position.z - playerCar.position.z);
+          const dx = Math.abs(enemy.position.x - playerCar.position.x);
+          if (dz < 3.1 && dx < 1.35) {
+            gameOver();
+            break;
+          }
+
+          if (enemy.position.z > 18) {
+            scene.remove(enemy);
+            enemies.splice(i, 1);
+          }
+        }
+
+        for (let i = coins.length - 1; i >= 0; i--) {
+          const coin = coins[i];
+          coin.position.z += currentSpeed;
+          coin.rotation.y += 0.08;
+
+          const dz = Math.abs(coin.position.z - playerCar.position.z);
+          const dx = Math.abs(coin.position.x - playerCar.position.x);
+          if (dz < 2.2 && dx < 1.4) {
+            gold++;
+            score += 25;
+            goldEl.textContent = gold;
+            scene.remove(coin);
+            coins.splice(i, 1);
+
+            if (gold > 0 && gold % 10 === 0 && gold !== lastRewardGold) {
+              triggerRewardModal(gold);
+              break;
+            }
+            playSound('coin');
+            continue;
+          }
+
+          if (coin.position.z > 18) {
+            scene.remove(coin);
+            coins.splice(i, 1);
+          }
+        }
+      }
+
+      if (threeReady && renderer && scene && camera) {
+        renderer.render(scene, camera);
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (!threeReady || !camera || !renderer) return;
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    initThree();
+    animate();
+  </script>
+</body>
+</html>
