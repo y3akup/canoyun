@@ -115,7 +115,7 @@
       padding: 14px;
       max-width: 320px;
       width: 100%;
-      margin-bottom: 20px;
+      margin-bottom: 16px;
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
     #reward-img {
@@ -132,6 +132,12 @@
       font-size: 48px;
       font-weight: 800;
       color: #fde047;
+    }
+    #reward-timer {
+      font-size: 15px;
+      font-weight: 600;
+      color: #fde047;
+      margin-bottom: 14px;
     }
     #final-stats {
       background: rgba(255, 255, 255, 0.12);
@@ -198,12 +204,13 @@
 
   <div id="reward-modal" class="hidden">
     <h2 id="reward-title">ÖDÜL KAZANDIN!</h2>
-    <p id="reward-desc">10 altın sınırını geçtin! Harika sürüş.</p>
+    <p id="reward-desc">Tebrikler Can! Harika sürüş, ödülünü kazandın.</p>
     <div id="reward-card">
       <img id="reward-img" src="./reward-face.jpg" alt="Ödül Resmi" />
       <div id="reward-fallback" class="hidden">🏆 +10</div>
     </div>
-    <button id="continue-btn" class="btn-primary" type="button">DEVAM ET</button>
+    <div id="reward-timer">3 saniye içinde devam ediliyor...</div>
+    <button id="continue-btn" class="btn-primary" type="button">HEMEN DEVAM ET</button>
   </div>
 
   <div id="overlay">
@@ -320,14 +327,17 @@
       if (soundEnabled) ensureAudio();
     });
 
-    // --- 10 ALTIN ÖDÜL KONTROLÜ ---
+    // --- 10 ALTIN ÖDÜL KONTROLÜ (3 SANİYE OTOMATİK DEVAM) ---
     const REWARD_IMAGE_SRC = './reward-face.jpg';
     const rewardModal = document.getElementById('reward-modal');
     const rewardTitle = document.getElementById('reward-title');
     const rewardDesc = document.getElementById('reward-desc');
     const rewardImg = document.getElementById('reward-img');
     const rewardFallback = document.getElementById('reward-fallback');
+    const rewardTimerEl = document.getElementById('reward-timer');
     const continueBtn = document.getElementById('continue-btn');
+
+    let rewardCountdownInterval = null;
 
     rewardImg.src = REWARD_IMAGE_SRC;
     rewardImg.addEventListener('error', () => {
@@ -345,7 +355,7 @@
     let score = 0;
     let gold = 0;
     let bestScore = loadBestScore();
-    const baseSpeed = 0.65;
+    const baseSpeed = 0.62;
     let currentSpeed = baseSpeed;
     let spawnTimer = 0;
     let currentLane = 1;
@@ -358,6 +368,17 @@
     const finalStats = document.getElementById('final-stats');
     const startBtn = document.getElementById('start-btn');
 
+    function closeRewardAndResume() {
+      if (rewardCountdownInterval) {
+        clearInterval(rewardCountdownInterval);
+        rewardCountdownInterval = null;
+      }
+      if (!isRewardOpen) return;
+      rewardModal.classList.add('hidden');
+      isRewardOpen = false;
+      isPlaying = true;
+    }
+
     function triggerRewardModal(currentGold) {
       isPlaying = false;
       isRewardOpen = true;
@@ -365,19 +386,29 @@
       rewardTitle.textContent = `${currentGold} ALTIN ÖDÜLÜ!`;
       rewardDesc.textContent = 'Tebrikler Can! Harika sürüş, ödülünü kazandın.';
       rewardFallback.textContent = `🏆 ${currentGold}`;
+
+      let secondsLeft = 3;
+      rewardTimerEl.textContent = `${secondsLeft} saniye içinde devam ediliyor...`;
       rewardModal.classList.remove('hidden');
       playSound('reward');
+
+      if (rewardCountdownInterval) clearInterval(rewardCountdownInterval);
+      rewardCountdownInterval = setInterval(() => {
+        secondsLeft--;
+        if (secondsLeft > 0) {
+          rewardTimerEl.textContent = `${secondsLeft} saniye içinde devam ediliyor...`;
+        } else {
+          closeRewardAndResume();
+        }
+      }, 1000);
     }
 
-    continueBtn.addEventListener('click', () => {
-      rewardModal.classList.add('hidden');
-      isRewardOpen = false;
-      isPlaying = true;
-    });
+    continueBtn.addEventListener('click', closeRewardAndResume);
 
     let scene = null, camera = null, renderer = null, playerCar = null;
     let enemies = [], coins = [], laneLines = [], scenery = [];
-    const LANE_WIDTH = 3.2;
+    // Genişletilmiş şeritler: araçların arasından geçiş daha rahat
+    const LANE_WIDTH = 3.7;
     const LANES = [-LANE_WIDTH, 0, LANE_WIDTH];
     let threeReady = false;
     let coinGeo = null, coinMat = null;
@@ -386,7 +417,7 @@
     function createCar(bodyColor, isPlayer = false) {
       const car = new THREE.Group();
       const chassis = new THREE.Mesh(
-        new THREE.BoxGeometry(1.75, 0.65, 3.6),
+        new THREE.BoxGeometry(1.65, 0.65, 3.4),
         new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.2, roughness: 0.35 })
       );
       chassis.position.y = 0.55;
@@ -394,34 +425,34 @@
       car.add(chassis);
 
       const cabin = new THREE.Mesh(
-        new THREE.BoxGeometry(1.45, 0.55, 1.9),
+        new THREE.BoxGeometry(1.38, 0.55, 1.8),
         new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.2 })
       );
       cabin.position.set(0, 1.1, isPlayer ? 0.15 : -0.15);
       cabin.castShadow = true;
       car.add(cabin);
 
-      const lightGeo = new THREE.BoxGeometry(0.35, 0.18, 0.1);
+      const lightGeo = new THREE.BoxGeometry(0.32, 0.18, 0.1);
       const frontLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
       const backLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
 
-      [-0.55, 0.55].forEach(x => {
+      [-0.5, 0.5].forEach(x => {
         const fLight = new THREE.Mesh(lightGeo, frontLightMat);
-        fLight.position.set(x, 0.55, -1.81);
+        fLight.position.set(x, 0.55, -1.71);
         car.add(fLight);
 
         const bLight = new THREE.Mesh(lightGeo, backLightMat);
-        bLight.position.set(x, 0.55, 1.81);
+        bLight.position.set(x, 0.55, 1.71);
         car.add(bLight);
       });
 
-      const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.25, 14);
+      const wheelGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.24, 14);
       const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
       wheelGeo.rotateZ(Math.PI / 2);
 
-      [[-0.9, -1.1], [0.9, -1.1], [-0.9, 1.1], [0.9, 1.1]].forEach(([wx, wz]) => {
+      [[-0.85, -1.05], [0.85, -1.05], [-0.85, 1.05], [0.85, 1.05]].forEach(([wx, wz]) => {
         const wheel = new THREE.Mesh(wheelGeo, wheelMat);
-        wheel.position.set(wx, 0.36, wz);
+        wheel.position.set(wx, 0.35, wz);
         car.add(wheel);
       });
 
@@ -458,7 +489,7 @@
         scene.fog = new THREE.Fog(0xbae6fd, 70, 210);
 
         camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 240);
-        camera.position.set(0, 5.4, 9.8);
+        camera.position.set(0, 5.6, 10.2);
         camera.lookAt(0, 1.2, -16);
 
         renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -477,7 +508,7 @@
         scene.add(dirLight);
 
         const road = new THREE.Mesh(
-          new THREE.PlaneGeometry(12, 320),
+          new THREE.PlaneGeometry(14, 320),
           new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
         );
         road.rotation.x = -Math.PI / 2;
@@ -496,11 +527,11 @@
         const railGeo = new THREE.BoxGeometry(0.45, 0.85, 320);
         const railMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.2, roughness: 0.4 });
         const leftRail = new THREE.Mesh(railGeo, railMat);
-        leftRail.position.set(-5.8, 0.42, -120);
+        leftRail.position.set(-6.8, 0.42, -120);
         scene.add(leftRail);
 
         const rightRail = new THREE.Mesh(railGeo, railMat);
-        rightRail.position.set(5.8, 0.42, -120);
+        rightRail.position.set(6.8, 0.42, -120);
         scene.add(rightRail);
 
         const lineGeo = new THREE.BoxGeometry(0.22, 0.05, 3.6);
@@ -517,7 +548,7 @@
 
         scenery = [];
         for (let z = 6; z > -200; z -= 18) {
-          [-10.5, 10.5].forEach(x => {
+          [-11.5, 11.5].forEach(x => {
             const tree = createTree();
             tree.position.set(x + (Math.random() * 2.5 - 1.25), 0, z);
             const scale = 0.8 + Math.random() * 0.5;
@@ -531,7 +562,7 @@
         playerCar.position.set(0, 0, 2);
         scene.add(playerCar);
 
-        coinGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.18, 18);
+        coinGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.18, 18);
         coinGeo.rotateX(Math.PI / 2);
         coinMat = new THREE.MeshStandardMaterial({
           color: 0xfacc15,
@@ -552,19 +583,20 @@
       const availableLanes = [0, 1, 2];
       const openLane = availableLanes.splice(Math.floor(Math.random() * 3), 1)[0];
 
-      if (Math.random() < 0.7) {
+      if (Math.random() < 0.78) {
         const coin = new THREE.Mesh(coinGeo, coinMat);
         coin.position.set(LANES[openLane], 0.95, -165);
         scene.add(coin);
         coins.push(coin);
       }
 
-      const blockCount = Math.random() < 0.55 ? 2 : 1;
+      // Çoğunlukla tek araç, nadiren 2 araç (aradan geçmeyi rahatlatır)
+      const blockCount = Math.random() < 0.3 ? 2 : 1;
       for (let i = 0; i < blockCount; i++) {
         const laneIdx = availableLanes[i];
         const color = enemyColors[Math.floor(Math.random() * enemyColors.length)];
         const enemy = createCar(color, false);
-        enemy.position.set(LANES[laneIdx], 0, -165 - (Math.random() * 8));
+        enemy.position.set(LANES[laneIdx], 0, -165 - (i * 12) - (Math.random() * 6));
         scene.add(enemy);
         enemies.push(enemy);
       }
@@ -588,7 +620,7 @@
 
     window.addEventListener('keydown', (e) => {
       if (isRewardOpen && (e.key === 'Enter' || e.key === ' ')) {
-        continueBtn.click();
+        closeRewardAndResume();
         return;
       }
       if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft();
@@ -618,6 +650,11 @@
       ensureAudio();
       if (!threeReady) initThree();
 
+      if (rewardCountdownInterval) {
+        clearInterval(rewardCountdownInterval);
+        rewardCountdownInterval = null;
+      }
+
       if (threeReady) {
         enemies.forEach(e => scene.remove(e));
         coins.forEach(c => scene.remove(c));
@@ -646,6 +683,10 @@
     function gameOver() {
       isPlaying = false;
       isRewardOpen = false;
+      if (rewardCountdownInterval) {
+        clearInterval(rewardCountdownInterval);
+        rewardCountdownInterval = null;
+      }
       rewardModal.classList.add('hidden');
       playSound('crash');
 
@@ -671,15 +712,16 @@
       requestAnimationFrame(animate);
 
       if (isPlaying && threeReady) {
-        currentSpeed += 0.00018;
+        currentSpeed += 0.00014;
         score += currentSpeed * 0.4;
         scoreEl.textContent = Math.floor(score);
 
+        // Şerit geçişi daha seri (0.18 -> 0.24)
         const targetX = LANES[currentLane];
         const diffX = targetX - playerCar.position.x;
-        playerCar.position.x += diffX * 0.18;
-        playerCar.rotation.z = -diffX * 0.08;
-        playerCar.rotation.y = -diffX * 0.06;
+        playerCar.position.x += diffX * 0.24;
+        playerCar.rotation.z = -diffX * 0.07;
+        playerCar.rotation.y = -diffX * 0.05;
 
         laneLines.forEach(line => {
           line.position.z += currentSpeed;
@@ -692,18 +734,19 @@
         });
 
         spawnTimer += currentSpeed;
-        if (spawnTimer > 36) {
+        if (spawnTimer > 46) {
           spawnWave();
           spawnTimer = 0;
         }
 
         for (let i = enemies.length - 1; i >= 0; i--) {
           const enemy = enemies[i];
-          enemy.position.z += currentSpeed * 0.68;
+          enemy.position.z += currentSpeed * 0.65;
 
+          // Daha affedici çarpışma kutusu (aradan geçiş kolay)
           const dz = Math.abs(enemy.position.z - playerCar.position.z);
           const dx = Math.abs(enemy.position.x - playerCar.position.x);
-          if (dz < 3.1 && dx < 1.35) {
+          if (dz < 2.75 && dx < 1.05) {
             gameOver();
             break;
           }
@@ -721,7 +764,7 @@
 
           const dz = Math.abs(coin.position.z - playerCar.position.z);
           const dx = Math.abs(coin.position.x - playerCar.position.x);
-          if (dz < 2.2 && dx < 1.4) {
+          if (dz < 2.4 && dx < 1.65) {
             gold++;
             score += 25;
             goldEl.textContent = gold;
