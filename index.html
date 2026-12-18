@@ -2,552 +2,382 @@
 <html lang="tr">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
-  <title>Beril - Renkli Evine Götür</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Otoyol Sürüşü</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
     html, body {
       width: 100%;
-      min-height: 100dvh;
-      overflow-x: clip;
-    }
-    body {
-      background: linear-gradient(180deg, #e0f2fe 0%, #fef9c3 100%);
-      font-family: 'Comic Sans MS', 'Chalkboard SE', system-ui, sans-serif;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: clamp(10px, 2.2vw, 18px);
-      gap: clamp(8px, 1.8vw, 14px);
-    }
-    .top-bar {
-      width: min(820px, 100%);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 8px;
-      background: rgba(255, 255, 255, 0.95);
-      padding: 10px 16px;
-      border-radius: 22px;
-      box-shadow: 0 6px 16px rgba(0,0,0,0.08);
-      flex-wrap: wrap;
-      flex-shrink: 0;
-    }
-    .score-group, .actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .badge { padding: 6px 12px; border-radius: 14px; font-size: clamp(15px, 2.4vw, 20px); font-weight: bold; }
-    .badge.correct { background: #dcfce7; color: #15803d; }
-    .badge.wrong { background: #fee2e2; color: #b91c1c; }
-    .badge.reward { background: #ede9fe; color: #5b21b6; cursor: pointer; border: none; }
-    .badge.album { background: #fef3c7; color: #92400e; cursor: pointer; border: none; }
-    .btn { border: none; border-radius: 16px; padding: 9px 14px; font-size: clamp(14px, 2.2vw, 17px); font-weight: bold; cursor: pointer; }
-    .sound-btn { background: #38bdf8; color: white; }
-    .sound-btn.muted { background: #94a3b8; }
-    .reset-btn { background: #e2e8f0; color: #475569; }
-    .stage {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
-      width: 100%;
-      flex: 1 1 auto;
-      min-height: 0;
-    }
-    .animal-card {
-      width: clamp(170px, 32vw, 235px);
-      height: clamp(170px, 32vw, 235px);
-      background: white;
-      border-radius: 36px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 14px 30px rgba(0,0,0,0.12);
-      border: 9px solid #cbd5e1;
-      cursor: grab;
+      height: 100%;
+      overflow: hidden;
       touch-action: none;
-      position: relative;
-      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), border-color 0.25s;
+      background: #7dd3fc;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     }
-    .animal-card.dragging {
-      cursor: grabbing;
-      z-index: 500;
-      box-shadow: 0 22px 42px rgba(0,0,0,0.25);
-    }
-    .animal-emoji { font-size: clamp(78px, 16vw, 114px); line-height: 1; }
-    .animal-label { margin-top: 6px; font-size: clamp(18px, 3vw, 24px); font-weight: bold; color: #1e293b; }
-    .helper-text {
-      background: rgba(255,255,255,0.92);
-      padding: 7px 16px;
-      border-radius: 14px;
-      font-size: clamp(13px, 2.2vw, 16px);
-      color: #334155;
-      text-align: center;
-    }
-    .homes {
-      width: min(820px, 100%);
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: clamp(10px, 2vw, 16px);
-      flex-shrink: 0;
-    }
-    .home-card {
-      height: clamp(112px, 19vw, 148px);
-      border-radius: 28px;
-      border: 6px solid #ffffff;
-      box-shadow: 0 10px 22px rgba(0,0,0,0.14);
-      cursor: pointer;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: transform 0.16s, box-shadow 0.16s;
-    }
-    .home-card.light-color { border-color: #94a3b8; }
-    .home-card.drag-over { transform: scale(1.05); box-shadow: 0 0 0 6px rgba(56,189,248,0.65); }
-    .home-roof { font-size: clamp(26px, 5vw, 38px); line-height: 1; }
-    .home-label {
-      background: rgba(255,255,255,0.94);
-      padding: 4px 12px;
-      border-radius: 12px;
-      font-size: clamp(14px, 2.4vw, 20px);
-      font-weight: bold;
-      color: #0f172a;
-    }
-    .bounce { animation: bounce 0.6s ease; }
-    .shake { animation: shake 0.4s ease; }
-    @keyframes bounce {
-      0%, 100% { transform: scale(1); }
-      40% { transform: scale(1.16) rotate(-4deg); }
-      70% { transform: scale(1.1) rotate(4deg); }
-    }
-    @keyframes shake {
-      0%, 100% { transform: translateX(0); }
-      25% { transform: translateX(-12px); }
-      75% { transform: translateX(12px); }
-    }
-    .feedback-banner {
-      position: fixed;
-      top: 50%;
-      left: 50%;
-      transform: translate(-50%, -50%) scale(0.85);
-      padding: 18px 32px;
-      border-radius: 28px;
-      font-size: clamp(24px, 5vw, 38px);
-      font-weight: bold;
-      color: white;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s, transform 0.25s;
-      z-index: 9999;
-      box-shadow: 0 16px 36px rgba(0,0,0,0.3);
-      text-align: center;
-    }
-    .feedback-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-    .feedback-banner.ok { background: #16a34a; }
-    .feedback-banner.no { background: #dc2626; }
-    .modal {
+    #game-container {
       position: fixed;
       inset: 0;
-      background: rgba(15, 23, 42, 0.6);
-      display: none;
+      width: 100%;
+      height: 100%;
+    }
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-box {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+    }
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #cbd5e1;
+    }
+    .hud-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #ffffff;
+    }
+    .hud-gold {
+      color: #fde047;
+    }
+    #sound-btn {
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      color: #fff;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
       align-items: center;
       justify-content: center;
-      padding: 18px;
-      z-index: 10000;
     }
-    .modal.show { display: flex; }
-    .modal-card {
-      background: #fff;
-      width: min(680px, 100%);
-      max-height: 85dvh;
-      overflow-y: auto;
-      border-radius: 28px;
-      padding: 20px;
-      box-shadow: 0 20px 44px rgba(0,0,0,0.28);
-    }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
-    .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; }
-    .sticker {
-      background: #f8fafc;
-      border: 3px solid #e2e8f0;
-      border-radius: 18px;
-      padding: 10px 6px;
-      text-align: center;
-      opacity: 0.4;
-      filter: grayscale(1);
-    }
-    .sticker.unlocked { opacity: 1; filter: none; border-color: #22c55e; background: #f0fdf4; }
-    .sticker-emoji { font-size: 38px; }
-    .sticker-name { font-size: 12px; font-weight: bold; margin-top: 4px; color: #1e293b; }
-    .reward-box {
+    #overlay, #reward-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.76);
+      backdrop-filter: blur(6px);
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 12px;
-      text-align: center;
-      padding: 8px 0 4px;
-    }
-    .reward-frame {
-      width: 190px;
-      height: 190px;
-      border-radius: 999px;
-      padding: 8px;
-      background: linear-gradient(135deg, #facc15, #f97316, #ec4899);
-      box-shadow: 0 14px 30px rgba(249, 115, 22, 0.35);
-      display: flex;
-      align-items: center;
       justify-content: center;
-      overflow: hidden;
+      z-index: 20;
+      padding: 24px;
+      text-align: center;
+      color: #fff;
     }
-    .reward-face {
+    #reward-modal {
+      z-index: 25;
+    }
+    .hidden {
+      display: none !important;
+    }
+    #overlay h1, #reward-title {
+      font-size: 34px;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, #7dd3fc, #fde047);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    #overlay p, #reward-desc {
+      font-size: 15px;
+      color: #e2e8f0;
+      max-width: 360px;
+      line-height: 1.5;
+      margin-bottom: 20px;
+    }
+    #reward-card {
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(253, 224, 71, 0.55);
+      border-radius: 18px;
+      padding: 16px;
+      max-width: 320px;
       width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center 22%;
-      border-radius: 999px;
-      background: #fff;
+      margin-bottom: 20px;
     }
-    .reward-title { font-size: 26px; font-weight: bold; color: #5b21b6; }
-    .reward-sub { font-size: 16px; color: #334155; }
+    #reward-img {
+      width: 100%;
+      max-height: 220px;
+      object-fit: cover;
+      border-radius: 12px;
+      display: block;
+    }
+    #reward-fallback {
+      padding: 36px 16px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.35), rgba(250, 204, 21, 0.3));
+      font-size: 48px;
+      font-weight: 800;
+      color: #fde047;
+    }
+    #final-stats {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 14px 24px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      display: none;
+    }
+    #final-stats div {
+      margin: 4px 0;
+      font-size: 16px;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      border: none;
+      padding: 15px 36px;
+      font-size: 17px;
+      font-weight: 700;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(37, 99, 235, 0.45);
+      transition: transform 0.15s;
+    }
+    .btn-primary:active {
+      transform: scale(0.96);
+    }
+    .controls-hint {
+      margin-top: 20px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    #err-banner {
+      display: none;
+      position: fixed;
+      bottom: 16px;
+      left: 16px;
+      right: 16px;
+      background: rgba(153, 27, 27, 0.92);
+      color: #fff;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      z-index: 30;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
 
-  <div class="top-bar">
-    <div class="score-group">
-      <div class="badge correct" id="correctScore">✅ 0</div>
-      <div class="badge wrong" id="wrongScore">❌ 0</div>
-      <button class="badge reward" id="rewardBtn">🏅 0</button>
-      <button class="badge album" id="albumBtn">📘 Albüm: 0/20</button>
+  <div id="game-container"></div>
+
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-label">Skor</div>
+      <div class="hud-value" id="score-el">0</div>
     </div>
-    <div class="actions">
-      <button class="btn sound-btn" id="soundToggle">🔊 Ses Açık</button>
-      <button class="btn reset-btn" id="resetBtn" title="Skoru Sıfırla">🔄</button>
+    <div class="hud-box">
+      <div class="hud-label">Altın</div>
+      <div class="hud-value hud-gold" id="gold-el">0</div>
+    </div>
+    <button id="sound-btn" type="button" title="Sesi Aç/Kapat">🔊</button>
+  </div>
+
+  <div id="reward-modal" class="hidden">
+    <h2 id="reward-title">ÖDÜL KAZANDIN!</h2>
+    <p id="reward-desc">10 altın sınırını geçtin! Harika sürüş.</p>
+    <div id="reward-card">
+      <img id="reward-img" src="./reward.png" alt="Ödül Resmi" />
+      <div id="reward-fallback" class="hidden">🏆 +10</div>
+    </div>
+    <button id="continue-btn" class="btn-primary" type="button">DEVAM ET</button>
+  </div>
+
+  <div id="overlay">
+    <h1 id="overlay-title">OTOYOL SÜRÜŞÜ</h1>
+    <p id="overlay-desc">Trafikteki araçlara çarpmadan şerit değiştir, altınları topla ve en yüksek skora ulaş!</p>
+    <div id="final-stats">
+      <div>Skorun: <strong id="final-score">0</strong></div>
+      <div>Toplanan Altın: <strong id="final-gold" style="color:#fde047">0</strong></div>
+      <div>En Yüksek Skor: <strong id="best-score" style="color:#7dd3fc">0</strong></div>
+    </div>
+    <button id="start-btn" class="btn-primary" type="button">OYUNA BAŞLA</button>
+    <div class="controls-hint">
+      📱 Mobil: Sağa/Sola kaydır veya dokun<br/>
+      💻 PC: Sol / Sağ Ok Tuşları (veya A / D)
     </div>
   </div>
 
-  <div class="stage">
-    <div class="animal-card" id="animalCard">
-      <div class="animal-emoji" id="animalEmoji">🐸</div>
-      <div class="animal-label" id="animalName">Kurbağa</div>
-    </div>
-    <div class="helper-text" id="helperText">Hayvanı kendi renkli evine sürükle veya eve dokun · Her 10 doğruda 🏅 ödül!</div>
-  </div>
+  <div id="err-banner"></div>
 
-  <div class="homes" id="homes"></div>
-  <div class="feedback-banner" id="banner">HARİKA!</div>
-
-  <div class="modal" id="albumModal">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2>Beril'in Hayvan Albümü</h2>
-        <button class="btn reset-btn" id="closeAlbumModal">✕</button>
-      </div>
-      <div class="album-grid" id="albumGrid"></div>
-    </div>
-  </div>
-
-  <div class="modal" id="rewardModal">
-    <div class="modal-card">
-      <div class="modal-head">
-        <h2>Sürpriz Can Ödülü!</h2>
-        <button class="btn reset-btn" id="closeRewardModal">✕</button>
-      </div>
-      <div class="reward-box">
-        <div class="reward-frame">
-          <img class="reward-face" id="rewardFaceImg" src="./reward-face.jpg" alt="Ödül Yüzü" onerror="this.style.display='none'" />
-        </div>
-        <div class="reward-title" id="rewardTitle">🎉 1. Can Ödülü!</div>
-        <div class="reward-sub" id="rewardSub">10 doğru eşleştirme tamamlandı!</div>
-        <button class="btn sound-btn" id="continueRewardBtn">Devam Et</button>
-      </div>
-    </div>
-  </div>
-
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
-    const ITEMS = [
-      { id: "kurbaga", animal: "Kurbağa", emoji: "🐸", colorName: "Yeşil", hex: "#16a34a", light: false },
-      { id: "civciv", animal: "Civciv", emoji: "🐥", colorName: "Sarı", hex: "#facc15", light: true },
-      { id: "ugur_bocegi", animal: "Uğur Böceği", emoji: "🐞", colorName: "Kırmızı", hex: "#dc2626", light: false },
-      { id: "tilki", animal: "Tilki", emoji: "🦊", colorName: "Turuncu", hex: "#f97316", light: false },
-      { id: "domuzcuk", animal: "Domuzcuk", emoji: "🐷", colorName: "Pembe", hex: "#ec4899", light: false },
-      { id: "penguen", animal: "Penguen", emoji: "🐧", colorName: "Siyah", hex: "#111827", light: false },
-      { id: "tavsan", animal: "Tavşan", emoji: "🐰", colorName: "Beyaz", hex: "#ffffff", light: true },
-      { id: "timsah", animal: "Timsah", emoji: "🐊", colorName: "Yeşil", hex: "#16a34a", light: false },
-      { id: "tirtil", animal: "Tırtıl", emoji: "🐛", colorName: "Yeşil", hex: "#16a34a", light: false },
-      { id: "aslan", animal: "Aslan", emoji: "🦁", colorName: "Sarı", hex: "#facc15", light: true },
-      { id: "yengec", animal: "Yengeç", emoji: "🦀", colorName: "Kırmızı", hex: "#dc2626", light: false },
-      { id: "istakoz", animal: "Istakoz", emoji: "🦞", colorName: "Kırmızı", hex: "#dc2626", light: false },
-      { id: "kaplan", animal: "Kaplan", emoji: "🐯", colorName: "Turuncu", hex: "#f97316", light: false },
-      { id: "flamingo", animal: "Flamingo", emoji: "🦩", colorName: "Pembe", hex: "#ec4899", light: false },
-      { id: "karga", animal: "Karga", emoji: "🐦‍⬛", colorName: "Siyah", hex: "#111827", light: false },
-      { id: "kutup_ayisi", animal: "Kutup Ayısı", emoji: "🐻‍❄️", colorName: "Beyaz", hex: "#ffffff", light: true },
-      { id: "balina", animal: "Balina", emoji: "🐳", colorName: "Mavi", hex: "#2563eb", light: false },
-      { id: "ahtapot", animal: "Ahtapot", emoji: "🐙", colorName: "Mor", hex: "#9333ea", light: false },
-      { id: "ayi", animal: "Ayı", emoji: "🐻", colorName: "Kahverengi", hex: "#92400e", light: false },
-      { id: "fil", animal: "Fil", emoji: "🐘", colorName: "Gri", hex: "#6b7280", light: false }
-    ];
+    const errBanner = document.getElementById('err-banner');
+    function showError(msg) {
+      errBanner.textContent = msg;
+      errBanner.style.display = 'block';
+    }
 
-    const STORAGE_KEY = "beril_album_v1";
-    const REWARD_KEY = "beril_rewards_v1";
-    let unlocked = new Set(JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"));
-    let rewardCount = Number(localStorage.getItem(REWARD_KEY) || "0");
-    let correctCount = 0;
-    let wrongCount = 0;
-    let currentItem = null;
-    let locked = false;
+    function loadBestScore() {
+      try {
+        return Number(localStorage.getItem('highway_best_score') || 0);
+      } catch (_) {
+        return 0;
+      }
+    }
+    function saveBestScore(val) {
+      try {
+        localStorage.setItem('highway_best_score', String(val));
+      } catch (_) {}
+    }
+
     let soundEnabled = true;
-    let bannerTimer = null;
+    let audioCtx = null;
 
-    const animalCard = document.getElementById("animalCard");
-    const animalEmoji = document.getElementById("animalEmoji");
-    const animalName = document.getElementById("animalName");
-    const homesEl = document.getElementById("homes");
-    const correctScoreEl = document.getElementById("correctScore");
-    const wrongScoreEl = document.getElementById("wrongScore");
-    const rewardBtn = document.getElementById("rewardBtn");
-    const rewardModal = document.getElementById("rewardModal");
-    const rewardTitle = document.getElementById("rewardTitle");
-    const rewardSub = document.getElementById("rewardSub");
-    const closeRewardModal = document.getElementById("closeRewardModal");
-    const continueRewardBtn = document.getElementById("continueRewardBtn");
-    const albumBtn = document.getElementById("albumBtn");
-    const albumModal = document.getElementById("albumModal");
-    const albumGrid = document.getElementById("albumGrid");
-    const closeAlbumModal = document.getElementById("closeAlbumModal");
-    const soundToggle = document.getElementById("soundToggle");
-    const resetBtn = document.getElementById("resetBtn");
-    const bannerEl = document.getElementById("banner");
-
-    function updateUI() {
-      correctScoreEl.textContent = `✅ ${correctCount}`;
-      wrongScoreEl.textContent = `❌ ${wrongCount}`;
-      rewardBtn.textContent = `🏅 ${rewardCount}`;
-      albumBtn.textContent = `📘 Albüm: ${unlocked.size}/${ITEMS.length}`;
-    }
-
-    function speak(text) {
-      if (!soundEnabled || !("speechSynthesis" in window)) return;
-      window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
-      utter.lang = "tr-TR";
-      utter.rate = 0.95;
-      utter.pitch = 1.15;
-      window.speechSynthesis.speak(utter);
-    }
-
-    function playTone(ok) {
-      if (!soundEnabled) return;
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      if (ok) {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(523.25, ctx.currentTime);
-        osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.12);
-        osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.24);
-        gain.gain.setValueAtTime(0.18, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
-        osc.start(); osc.stop(ctx.currentTime + 0.45);
-      } else {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(220, ctx.currentTime);
-        osc.frequency.linearRampToValueAtTime(165, ctx.currentTime + 0.24);
-        gain.gain.setValueAtTime(0.14, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.26);
-        osc.start(); osc.stop(ctx.currentTime + 0.26);
-      }
-    }
-
-    function showBanner(text, ok) {
-      clearTimeout(bannerTimer);
-      bannerEl.textContent = text;
-      bannerEl.className = `feedback-banner show ${ok ? "ok" : "no"}`;
-      bannerTimer = setTimeout(() => bannerEl.classList.remove("show"), 1350);
-    }
-
-    function openRewardModal(isMilestone) {
-      rewardTitle.textContent = isMilestone ? `🎉 ${rewardCount}. Can Ödülü!` : `🏅 Toplam Ödül: ${rewardCount}`;
-      rewardSub.textContent = isMilestone
-        ? `${correctCount} doğru eşleştirme tamamlandı! Harika iş!`
-        : `Her 10 doğru eşleştirmede yeni ödül açılır. Şu an ${correctCount} doğrun var.`;
-      rewardModal.classList.add("show");
-      if (isMilestone) speak(`Tebrikler! ${rewardCount}. can ödülünü kazandın!`);
-    }
-
-    function resetCardPosition() {
-      animalCard.style.transform = "";
-      animalCard.classList.remove("dragging");
-      document.querySelectorAll(".home-card.drag-over").forEach(el => el.classList.remove("drag-over"));
-    }
-
-    function handleHomeChoice(homeColor) {
-      if (locked) return;
-      if (homeColor === currentItem.colorName) {
-        locked = true;
-        correctCount++;
-        unlocked.add(currentItem.id);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify([...unlocked]));
-
-        const earnedMilestone = correctCount % 10 === 0;
-        if (earnedMilestone) {
-          rewardCount++;
-          localStorage.setItem(REWARD_KEY, String(rewardCount));
+    function ensureAudio() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return null;
+          audioCtx = new Ctx();
         }
-        updateUI();
-
-        animalCard.style.borderColor = currentItem.hex;
-        animalCard.classList.remove("bounce");
-        void animalCard.offsetWidth;
-        animalCard.classList.add("bounce");
-        playTone(true);
-        showBanner(earnedMilestone ? "🏅 ÖDÜL AÇILDI!" : "HARİKA! 🎉", true);
-        speak(earnedMilestone ? `Tebrikler! ${rewardCount}. can ödülü!` : `Aferin! ${currentItem.colorName} evine geldi!`);
-
-        setTimeout(() => {
-          if (earnedMilestone) {
-            openRewardModal(true);
-          } else {
-            nextRound();
-          }
-        }, 1250);
-      } else {
-        wrongCount++;
-        updateUI();
-        animalCard.classList.remove("shake");
-        void animalCard.offsetWidth;
-        animalCard.classList.add("shake");
-        playTone(false);
-        showBanner("TEKRAR DENE", false);
-        speak(`Bu ${homeColor} ev. ${currentItem.colorName} evi hangisi?`);
-      }
-    }
-
-    let dragState = null;
-    animalCard.addEventListener("pointerdown", (e) => {
-      if (locked) return;
-      animalCard.setPointerCapture(e.pointerId);
-      dragState = { startX: e.clientX, startY: e.clientY, moved: false };
-      animalCard.classList.add("dragging");
-    });
-
-    animalCard.addEventListener("pointermove", (e) => {
-      if (!dragState) return;
-      const dx = e.clientX - dragState.startX;
-      const dy = e.clientY - dragState.startY;
-      if (Math.hypot(dx, dy) > 8) dragState.moved = true;
-      animalCard.style.transform = `translate3d(${dx}px, ${dy}px, 0)`;
-
-      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest(".home-card");
-      document.querySelectorAll(".home-card.drag-over").forEach(el => {
-        if (el !== target) el.classList.remove("drag-over");
-      });
-      if (target) target.classList.add("drag-over");
-    });
-
-    function finishDrag(e) {
-      if (!dragState) return;
-      const wasMoved = dragState.moved;
-      const target = document.elementFromPoint(e.clientX, e.clientY)?.closest(".home-card");
-      dragState = null;
-      resetCardPosition();
-
-      if (wasMoved && target?.dataset.color) {
-        handleHomeChoice(target.dataset.color);
-      } else if (!wasMoved) {
-        speak(`${currentItem.animal} hangi renge gider?`);
-      }
-    }
-
-    animalCard.addEventListener("pointerup", finishDrag);
-    animalCard.addEventListener("pointercancel", () => { dragState = null; resetCardPosition(); });
-
-    function renderAlbum() {
-      albumGrid.innerHTML = "";
-      ITEMS.forEach(item => {
-        const isOpen = unlocked.has(item.id);
-        const div = document.createElement("div");
-        div.className = `sticker ${isOpen ? "unlocked" : ""}`;
-        div.innerHTML = `
-          <div class="sticker-emoji">${isOpen ? item.emoji : "❓"}</div>
-          <div class="sticker-name">${item.animal}</div>
-        `;
-        albumGrid.appendChild(div);
-      });
-    }
-
-    function nextRound() {
-      locked = false;
-      resetCardPosition();
-      animalCard.style.borderColor = "#cbd5e1";
-
-      let next;
-      do {
-        next = ITEMS[Math.floor(Math.random() * ITEMS.length)];
-      } while (currentItem && next.id === currentItem.id);
-      currentItem = next;
-
-      animalEmoji.textContent = currentItem.emoji;
-      animalName.textContent = currentItem.animal;
-
-      const distractors = [];
-      const seen = new Set([currentItem.colorName]);
-      const shuffled = ITEMS.filter(i => i.colorName !== currentItem.colorName).sort(() => Math.random() - 0.5);
-      for (const item of shuffled) {
-        if (!seen.has(item.colorName)) {
-          seen.add(item.colorName);
-          distractors.push(item);
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
         }
-        if (distractors.length === 2) break;
+        return audioCtx;
+      } catch (_) {
+        return null;
       }
-
-      const homes = [currentItem, ...distractors].sort(() => Math.random() - 0.5);
-      homesEl.innerHTML = "";
-
-      homes.forEach(h => {
-        const card = document.createElement("button");
-        card.className = `home-card ${h.light ? "light-color" : ""}`;
-        card.style.backgroundColor = h.hex;
-        card.dataset.color = h.colorName;
-        card.innerHTML = `<div class="home-roof">🏠</div><div class="home-label">${h.colorName} Ev</div>`;
-        card.onclick = () => handleHomeChoice(h.colorName);
-        homesEl.appendChild(card);
-      });
-
-      speak(`${currentItem.animal} hangi renge gider?`);
     }
 
-    albumBtn.onclick = () => { renderAlbum(); albumModal.classList.add("show"); };
-    closeAlbumModal.onclick = () => albumModal.classList.remove("show");
-    albumModal.onclick = (e) => { if (e.target === albumModal) albumModal.classList.remove("show"); };
+    function playSound(type) {
+      const ctx = ensureAudio();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        const now = ctx.currentTime;
 
-    rewardBtn.onclick = () => openRewardModal(false);
-    closeRewardModal.onclick = () => { rewardModal.classList.remove("show"); if (locked) nextRound(); };
-    continueRewardBtn.onclick = () => { rewardModal.classList.remove("show"); if (locked) nextRound(); };
-    rewardModal.onclick = (e) => { if (e.target === rewardModal) { rewardModal.classList.remove("show"); if (locked) nextRound(); } };
+        if (type === 'move') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(340, now + 0.08);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        } else if (type === 'coin') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(880, now);
+          osc.frequency.setValueAtTime(1174.66, now + 0.06);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+          osc.start(now);
+          osc.stop(now + 0.18);
+        } else if (type === 'reward') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(523.25, now);
+          osc.frequency.setValueAtTime(659.25, now + 0.08);
+          osc.frequency.setValueAtTime(783.99, now + 0.16);
+          osc.frequency.setValueAtTime(1046.5, now + 0.24);
+          gain.gain.setValueAtTime(0.2, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        } else if (type === 'crash') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(35, now + 0.45);
+          gain.gain.setValueAtTime(0.3, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+          osc.start(now);
+          osc.stop(now + 0.45);
+        }
+      } catch (_) {}
+    }
 
-    soundToggle.onclick = () => {
+    const soundBtn = document.getElementById('sound-btn');
+    soundBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
       soundEnabled = !soundEnabled;
-      soundToggle.textContent = soundEnabled ? "🔊 Ses Açık" : "🔇 Sessiz";
-      soundToggle.classList.toggle("muted", !soundEnabled);
-    };
+      soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) ensureAudio();
+    });
 
-    resetBtn.onclick = () => {
-      correctCount = 0;
-      wrongCount = 0;
-      updateUI();
-      nextRound();
-    };
+    // --- 10 ALTIN ÖDÜL KONTROLÜ ---
+    const REWARD_IMAGE_SRC = './reward.png'; // İstersen depondaki başka bir dosya adıyla değiştir
+    const rewardModal = document.getElementById('reward-modal');
+    const rewardTitle = document.getElementById('reward-title');
+    const rewardDesc = document.getElementById('reward-desc');
+    const rewardImg = document.getElementById('reward-img');
+    const rewardFallback = document.getElementById('reward-fallback');
+    const continueBtn = document.getElementById('continue-btn');
 
-    updateUI();
-    nextRound();
-  </script>
-</body>
-</html>
+    rewardImg.src = REWARD_IMAGE_SRC;
+    rewardImg.addEventListener('error', () => {
+      rewardImg.classList.add('hidden');
+      rewardFallback.classList.remove('hidden');
+    });
+    rewardImg.addEventListener('load', () => {
+      rewardFallback.classList.add('hidden');
+      rewardImg.classList.remove('hidden');
+    });
+
+    let isPlaying = false;
+    let isRewardOpen = false;
+    let lastRewardGold = 0;
+    let score = 0;
+    let gold = 0;
+    let bestScore = loadBestScore();
+    const baseSpeed = 0.65;
+    let currentSpeed = baseSpeed;
+    let spawnTimer = 0;
+    let currentLane = 1;
+
+    const scoreEl = document.getElementById('score-el');
+    const goldEl = document.getElementById('gold-el');
+    const overlay = document.getElementById('overlay');
+    const overlayTitle = document.getElementById('overlay-title');
+    const overlayDesc = document.getElementById('overlay-desc');
+    const finalStats = document.getElementById('final-stats');
+    const startBtn = document.getElementById('start-btn');
+
+    function triggerRewardModal(currentGold) {
+      isPlaying = false;
+      isRewardOpen = true;
+      lastRewardGold = currentGold;
+      rewardTitle.textContent = `${currentGold} ALTIN ÖDÜLÜ!`;
+      rewardDesc.textContent = 'Tebrikler! Ödül resmini inceledikten sonra sürüşe devam edebilirsin.';
+      rewardFallback.textContent = `🏆 ${currentGold}`;
+      rewardModal.classList.remove('hidden');
+      playSound('reward');
+    }
+
+    continueBtn.addEventListener('click', () => {
+      rewardModal.classList.add('hidden');
+      isRewardOpen = false;
+      isPlaying = true;
+    });
+
+    let scene = null, camera = null, renderer = null, playerCar = null;
+    let enemies = [], coins = [], laneLines = [], scenery = [];
+    const LANE_WIDTH = 3.2;
+    const LANES = [-LANE_WIDTH, 0, LANE_WIDTH];
+    let threeReady = false;
+    let coinGeo = null, coinMat = null;
+    const enemyColors = [0xdc2626, 0xea580c, 0x7c3aed, 0xca8a04, 0xdb2777,
