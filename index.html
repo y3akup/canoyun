@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>3D Otoyol Sürüşü</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+      background: #0b132b;
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    }
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    #hud {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      right: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 10;
+    }
+    .hud-box {
+      background: rgba(11, 19, 43, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+    }
+    .hud-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #94a3b8;
+    }
+    .hud-value {
+      font-size: 22px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+    .hud-gold {
+      color: #fbbf24;
+    }
+    #sound-btn {
+      pointer-events: auto;
+      background: rgba(11, 19, 43, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(11, 19, 43, 0.85);
+      backdrop-filter: blur(8px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      padding: 24px;
+      text-align: center;
+      color: #fff;
+    }
+    #overlay.hidden {
+      display: none;
+    }
+    #overlay h1 {
+      font-size: 36px;
+      margin-bottom: 10px;
+      background: linear-gradient(90deg, #38bdf8, #fbbf24);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    #overlay p {
+      font-size: 15px;
+      color: #cbd5e1;
+      max-width: 360px;
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+    #final-stats {
+      background: rgba(255, 255, 255, 0.08);
+      padding: 14px 24px;
+      border-radius: 12px;
+      margin-bottom: 24px;
+      display: none;
+    }
+    #final-stats div {
+      margin: 4px 0;
+      font-size: 16px;
+    }
+    #start-btn {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff;
+      border: none;
+      padding: 16px 40px;
+      font-size: 18px;
+      font-weight: 700;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(37, 99, 235, 0.45);
+      transition: transform 0.15s;
+    }
+    #start-btn:active {
+      transform: scale(0.96);
+    }
+    .controls-hint {
+      margin-top: 20px;
+      font-size: 13px;
+      color: #94a3b8;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="game-container"></div>
+
+  <div id="hud">
+    <div class="hud-box">
+      <div class="hud-label">Skor</div>
+      <div class="hud-value" id="score-el">0</div>
+    </div>
+    <div class="hud-box">
+      <div class="hud-label">Altın</div>
+      <div class="hud-value hud-gold" id="gold-el">0</div>
+    </div>
+    <button id="sound-btn" title="Sesi Aç/Kapat">🔊</button>
+  </div>
+
+  <div id="overlay">
+    <h1 id="overlay-title">OTOYOL SÜRÜŞÜ</h1>
+    <p id="overlay-desc">Trafikteki araçlara çarpmadan şerit değiştir, altınları topla ve en yüksek skora ulaş!</p>
+    <div id="final-stats">
+      <div>Skorun: <strong id="final-score">0</strong></div>
+      <div>Toplanan Altın: <strong id="final-gold" style="color:#fbbf24">0</strong></div>
+      <div>En Yüksek Skor: <strong id="best-score" style="color:#38bdf8">0</strong></div>
+    </div>
+    <button id="start-btn">OYUNA BAŞLA</button>
+    <div class="controls-hint">
+      📱 Mobil: Sağa/Sola kaydır veya dokun<br/>
+      💻 PC: Sol / Sağ Ok Tuşları (veya A / D)
+    </div>
+  </div>
+
+  <!-- Ücretsiz Three.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // --- SES SENTEZLEYİCİ (Ücretsiz Web Audio API) ---
+    let soundEnabled = true;
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+
+      if (type === 'move') {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(220, now);
+        osc.frequency.exponentialRampToValueAtTime(340, now + 0.08);
+        gain.gain.setValueAtTime(0.12, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      } else if (type === 'coin') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(1174.66, now + 0.06);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      } else if (type === 'crash') {
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(35, now + 0.45);
+        gain.gain.setValueAtTime(0.3, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.start(now);
+        osc.stop(now + 0.45);
+      }
+    }
+
+    document.getElementById('sound-btn').addEventListener('click', (e) => {
+      e.stopPropagation();
+      soundEnabled = !soundEnabled;
+      e.target.textContent = soundEnabled ? '🔊' : '🔇';
+    });
+
+    // --- THREE.JS SAHNE KURULUMU ---
+    const container = document.getElementById('game-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0f172a);
+    scene.fog = new THREE.Fog(0x0f172a, 35, 110);
+
+    const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 150);
+    camera.position.set(0, 5.2, 9.5);
+    camera.lookAt(0, 1.2, -10);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    // Işıklar
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
+    dirLight.position.set(12, 25, 15);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    // --- YOL VE ÇEVRE ---
+    const LANE_WIDTH = 3.2;
+    const LANES = [-LANE_WIDTH, 0, LANE_WIDTH];
+    let currentLane = 1; // 0: Sol, 1: Orta, 2: Sağ
+
+    // Asfalt Zemin
+    const roadGeo = new THREE.PlaneGeometry(12, 260);
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 });
+    const road = new THREE.Mesh(roadGeo, roadMat);
+    road.rotation.x = -Math.PI / 2;
+    road.position.z = -90;
+    road.receiveShadow = true;
+    scene.add(road);
+
+    // Kenar Çim/Toprak Alanlar
+    const groundGeo = new THREE.PlaneGeometry(200, 260);
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 1 });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, -0.05, -90);
+    scene.add(ground);
+
+    // Bariyerler
+    const railGeo = new THREE.BoxGeometry(0.4, 0.8, 260);
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.4 });
+    const leftRail = new THREE.Mesh(railGeo, railMat);
+    leftRail.position.set(-5.8, 0.4, -90);
+    scene.add(leftRail);
+
+    const rightRail = new THREE.Mesh(railGeo, railMat);
+    rightRail.position.set(5.8, 0.4, -90);
+    scene.add(rightRail);
+
+    // Akan Yol Şerit Çizgileri
+    const laneLines = [];
+    const lineGeo = new THREE.BoxGeometry(0.18, 0.04, 3.2);
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+
+    for (let z = 10; z > -140; z -= 8) {
+      [-LANE_WIDTH / 2, LANE_WIDTH / 2].forEach(x => {
+        const line = new THREE.Mesh(lineGeo, lineMat);
+        line.position.set(x, 0.02, z);
+        scene.add(line);
+        laneLines.push(line);
+      });
+    }
+
+    // --- ARABA OLUŞTURUCU FONKSİYON ---
+    function createCar(bodyColor, isPlayer = false) {
+      const car = new THREE.Group();
+
+      // Alt Gövde
+      const chassisGeo = new THREE.BoxGeometry(1.75, 0.65, 3.6);
+      const chassisMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.35, roughness: 0.3 });
+      const chassis = new THREE.Mesh(chassisGeo, chassisMat);
+      chassis.position.y = 0.55;
+      chassis.castShadow = true;
+      car.add(chassis);
+
+      // Kabin (Üst Kısım)
+      const cabinGeo = new THREE.BoxGeometry(1.45, 0.55, 1.9);
+      const cabinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.1 });
+      const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+      cabin.position.set(0, 1.1, isPlayer ? 0.15 : -0.15);
+      cabin.castShadow = true;
+      car.add(cabin);
+
+      // Farlar / Stop Lambaları
+      const lightGeo = new THREE.BoxGeometry(0.35, 0.18, 0.1);
+      const frontLightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const backLightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+
+      [-0.55, 0.55].forEach(x => {
+        const fLight = new THREE.Mesh(lightGeo, frontLightMat);
+        fLight.position.set(x, 0.55, -1.81);
+        car.add(fLight);
+
+        const bLight = new THREE.Mesh(lightGeo, backLightMat);
+        bLight.position.set(x, 0.55, 1.81);
+        car.add(bLight);
+      });
+
+      // Tekerlekler
+      const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.25, 14);
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+      wheelGeo.rotateZ(Math.PI / 2);
+
+      [[-0.9, -1.1], [0.9, -1.1], [-0.9, 1.1], [0.9, 1.1]].forEach(([wx, wz]) => {
+        const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+        wheel.position.set(wx, 0.36, wz
