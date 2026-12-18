@@ -110,16 +110,17 @@
     }
     #reward-card {
       background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(253, 224, 71, 0.55);
+      border: 2px solid rgba(253, 224, 71, 0.65);
       border-radius: 18px;
-      padding: 16px;
+      padding: 14px;
       max-width: 320px;
       width: 100%;
       margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
     }
     #reward-img {
       width: 100%;
-      max-height: 220px;
+      max-height: 240px;
       object-fit: cover;
       border-radius: 12px;
       display: block;
@@ -199,7 +200,7 @@
     <h2 id="reward-title">ÖDÜL KAZANDIN!</h2>
     <p id="reward-desc">10 altın sınırını geçtin! Harika sürüş.</p>
     <div id="reward-card">
-      <img id="reward-img" src="./reward.png" alt="Ödül Resmi" />
+      <img id="reward-img" src="./reward-face.jpg" alt="Ödül Resmi" />
       <div id="reward-fallback" class="hidden">🏆 +10</div>
     </div>
     <button id="continue-btn" class="btn-primary" type="button">DEVAM ET</button>
@@ -320,7 +321,7 @@
     });
 
     // --- 10 ALTIN ÖDÜL KONTROLÜ ---
-    const REWARD_IMAGE_SRC = './reward.png'; // İstersen depondaki başka bir dosya adıyla değiştir
+    const REWARD_IMAGE_SRC = './reward-face.jpg';
     const rewardModal = document.getElementById('reward-modal');
     const rewardTitle = document.getElementById('reward-title');
     const rewardDesc = document.getElementById('reward-desc');
@@ -362,7 +363,7 @@
       isRewardOpen = true;
       lastRewardGold = currentGold;
       rewardTitle.textContent = `${currentGold} ALTIN ÖDÜLÜ!`;
-      rewardDesc.textContent = 'Tebrikler! Ödül resmini inceledikten sonra sürüşe devam edebilirsin.';
+      rewardDesc.textContent = 'Tebrikler Can! Harika sürüş, ödülünü kazandın.';
       rewardFallback.textContent = `🏆 ${currentGold}`;
       rewardModal.classList.remove('hidden');
       playSound('reward');
