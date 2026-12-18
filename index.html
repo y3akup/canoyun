@@ -17,7 +17,7 @@
       height: 100%;
       overflow: hidden;
       touch-action: none;
-      background: #0b132b;
+      background: #7dd3fc;
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
     }
     #game-container {
@@ -38,32 +38,32 @@
       z-index: 10;
     }
     .hud-box {
-      background: rgba(11, 19, 43, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.25);
       backdrop-filter: blur(6px);
       color: #fff;
       padding: 10px 16px;
       border-radius: 12px;
-      box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+      box-shadow: 0 4px 15px rgba(0,0,0,0.2);
     }
     .hud-label {
       font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 1px;
-      color: #94a3b8;
+      color: #cbd5e1;
     }
     .hud-value {
       font-size: 22px;
       font-weight: 700;
-      color: #f8fafc;
+      color: #ffffff;
     }
     .hud-gold {
-      color: #fbbf24;
+      color: #fde047;
     }
     #sound-btn {
       pointer-events: auto;
-      background: rgba(11, 19, 43, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.28);
       color: #fff;
       width: 44px;
       height: 44px;
@@ -77,8 +77,8 @@
     #overlay {
       position: fixed;
       inset: 0;
-      background: rgba(11, 19, 43, 0.85);
-      backdrop-filter: blur(8px);
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(6px);
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -94,19 +94,19 @@
     #overlay h1 {
       font-size: 36px;
       margin-bottom: 10px;
-      background: linear-gradient(90deg, #38bdf8, #fbbf24);
+      background: linear-gradient(90deg, #7dd3fc, #fde047);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
     #overlay p {
       font-size: 15px;
-      color: #cbd5e1;
+      color: #e2e8f0;
       max-width: 360px;
       line-height: 1.5;
       margin-bottom: 24px;
     }
     #final-stats {
-      background: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.12);
       padding: 14px 24px;
       border-radius: 12px;
       margin-bottom: 24px;
@@ -134,7 +134,7 @@
     .controls-hint {
       margin-top: 20px;
       font-size: 13px;
-      color: #94a3b8;
+      color: #cbd5e1;
     }
     #err-banner {
       display: none;
@@ -173,8 +173,8 @@
     <p id="overlay-desc">Trafikteki araçlara çarpmadan şerit değiştir, altınları topla ve en yüksek skora ulaş!</p>
     <div id="final-stats">
       <div>Skorun: <strong id="final-score">0</strong></div>
-      <div>Toplanan Altın: <strong id="final-gold" style="color:#fbbf24">0</strong></div>
-      <div>En Yüksek Skor: <strong id="best-score" style="color:#38bdf8">0</strong></div>
+      <div>Toplanan Altın: <strong id="final-gold" style="color:#fde047">0</strong></div>
+      <div>En Yüksek Skor: <strong id="best-score" style="color:#7dd3fc">0</strong></div>
     </div>
     <button id="start-btn" type="button">OYUNA BAŞLA</button>
     <div class="controls-hint">
@@ -193,7 +193,6 @@
       errBanner.style.display = 'block';
     }
 
-    // --- GÜVENLİ LOCAL STORAGE ---
     function loadBestScore() {
       try {
         return Number(localStorage.getItem('highway_best_score') || 0);
@@ -207,7 +206,6 @@
       } catch (_) {}
     }
 
-    // --- GÜVENLİ SES SENTEZLEYİCİ ---
     let soundEnabled = true;
     let audioCtx = null;
 
@@ -274,7 +272,6 @@
       if (soundEnabled) ensureAudio();
     });
 
-    // --- OYUN DURUMU ---
     let isPlaying = false;
     let score = 0;
     let gold = 0;
@@ -292,27 +289,28 @@
     const finalStats = document.getElementById('final-stats');
     const startBtn = document.getElementById('start-btn');
 
-    // --- THREE.JS SAHNE KURULUMU ---
     let scene = null, camera = null, renderer = null, playerCar = null;
-    let enemies = [], coins = [], laneLines = [];
+    let enemies = [], coins = [], laneLines = [], scenery = [];
     const LANE_WIDTH = 3.2;
     const LANES = [-LANE_WIDTH, 0, LANE_WIDTH];
     let threeReady = false;
     let coinGeo = null, coinMat = null;
-    const enemyColors = [0xef4444, 0xf97316, 0xa855f7, 0xeab308, 0xec4899, 0x64748b];
+    const enemyColors = [0xdc2626, 0xea580c, 0x7c3aed, 0xca8a04, 0xdb2777, 0x334155];
 
     function createCar(bodyColor, isPlayer = false) {
       const car = new THREE.Group();
-      const chassisGeo = new THREE.BoxGeometry(1.75, 0.65, 3.6);
-      const chassisMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.35, roughness: 0.3 });
-      const chassis = new THREE.Mesh(chassisGeo, chassisMat);
+      const chassis = new THREE.Mesh(
+        new THREE.BoxGeometry(1.75, 0.65, 3.6),
+        new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.2, roughness: 0.35 })
+      );
       chassis.position.y = 0.55;
       chassis.castShadow = true;
       car.add(chassis);
 
-      const cabinGeo = new THREE.BoxGeometry(1.45, 0.55, 1.9);
-      const cabinMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.1 });
-      const cabin = new THREE.Mesh(cabinGeo, cabinMat);
+      const cabin = new THREE.Mesh(
+        new THREE.BoxGeometry(1.45, 0.55, 1.9),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.2 })
+      );
       cabin.position.set(0, 1.1, isPlayer ? 0.15 : -0.15);
       cabin.castShadow = true;
       car.add(cabin);
@@ -332,7 +330,7 @@
       });
 
       const wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.25, 14);
-      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+      const wheelMat = new THREE.MeshStandardMaterial({ color: 0x0f172a });
       wheelGeo.rotateZ(Math.PI / 2);
 
       [[-0.9, -1.1], [0.9, -1.1], [-0.9, 1.1], [0.9, 1.1]].forEach(([wx, wz]) => {
@@ -344,6 +342,24 @@
       return car;
     }
 
+    function createTree() {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.36, 2.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+      );
+      trunk.position.y = 1.1;
+      tree.add(trunk);
+
+      const crown = new THREE.Mesh(
+        new THREE.ConeGeometry(1.7, 4.2, 8),
+        new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.8 })
+      );
+      crown.position.y = 3.8;
+      tree.add(crown);
+      return tree;
+    }
+
     function initThree() {
       if (typeof THREE === 'undefined') {
         showError('3D kütüphanesi (Three.js) yüklenemedi. Ağ bağlantısını kontrol et.');
@@ -352,12 +368,12 @@
       try {
         const container = document.getElementById('game-container');
         scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x0f172a);
-        scene.fog = new THREE.Fog(0x0f172a, 35, 110);
+        scene.background = new THREE.Color(0x93c5fd);
+        scene.fog = new THREE.Fog(0xbae6fd, 70, 210);
 
-        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 150);
-        camera.position.set(0, 5.2, 9.5);
-        camera.lookAt(0, 1.2, -10);
+        camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 240);
+        camera.position.set(0, 5.4, 9.8);
+        camera.lookAt(0, 1.2, -16);
 
         renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setSize(window.innerWidth, window.innerHeight);
@@ -366,63 +382,77 @@
         container.innerHTML = '';
         container.appendChild(renderer.domElement);
 
-        scene.add(new THREE.AmbientLight(0xffffff, 0.65));
-        const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.9);
-        dirLight.position.set(12, 25, 15);
+        const hemiLight = new THREE.HemisphereLight(0xffffff, 0x4ade80, 1.05);
+        scene.add(hemiLight);
+
+        const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.1);
+        dirLight.position.set(16, 30, 18);
         dirLight.castShadow = true;
         scene.add(dirLight);
 
         const road = new THREE.Mesh(
-          new THREE.PlaneGeometry(12, 260),
-          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85 })
+          new THREE.PlaneGeometry(12, 320),
+          new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.85 })
         );
         road.rotation.x = -Math.PI / 2;
-        road.position.z = -90;
+        road.position.z = -120;
         road.receiveShadow = true;
         scene.add(road);
 
         const ground = new THREE.Mesh(
-          new THREE.PlaneGeometry(200, 260),
-          new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 1 })
+          new THREE.PlaneGeometry(340, 320),
+          new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.95 })
         );
         ground.rotation.x = -Math.PI / 2;
-        ground.position.set(0, -0.05, -90);
+        ground.position.set(0, -0.05, -120);
         scene.add(ground);
 
-        const railGeo = new THREE.BoxGeometry(0.4, 0.8, 260);
-        const railMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.4 });
+        const railGeo = new THREE.BoxGeometry(0.45, 0.85, 320);
+        const railMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, metalness: 0.2, roughness: 0.4 });
         const leftRail = new THREE.Mesh(railGeo, railMat);
-        leftRail.position.set(-5.8, 0.4, -90);
+        leftRail.position.set(-5.8, 0.42, -120);
         scene.add(leftRail);
 
         const rightRail = new THREE.Mesh(railGeo, railMat);
-        rightRail.position.set(5.8, 0.4, -90);
+        rightRail.position.set(5.8, 0.42, -120);
         scene.add(rightRail);
 
-        const lineGeo = new THREE.BoxGeometry(0.18, 0.04, 3.2);
-        const lineMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+        const lineGeo = new THREE.BoxGeometry(0.22, 0.05, 3.6);
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         laneLines = [];
-        for (let z = 10; z > -140; z -= 8) {
+        for (let z = 12; z > -210; z -= 8.5) {
           [-LANE_WIDTH / 2, LANE_WIDTH / 2].forEach(x => {
             const line = new THREE.Mesh(lineGeo, lineMat);
-            line.position.set(x, 0.02, z);
+            line.position.set(x, 0.03, z);
             scene.add(line);
             laneLines.push(line);
           });
         }
 
-        playerCar = createCar(0x0ea5e9, true);
+        scenery = [];
+        for (let z = 6; z > -200; z -= 18) {
+          [-10.5, 10.5].forEach(x => {
+            const tree = createTree();
+            tree.position.set(x + (Math.random() * 2.5 - 1.25), 0, z);
+            const scale = 0.8 + Math.random() * 0.5;
+            tree.scale.set(scale, scale, scale);
+            scene.add(tree);
+            scenery.push(tree);
+          });
+        }
+
+        playerCar = createCar(0x0284c7, true);
         playerCar.position.set(0, 0, 2);
         scene.add(playerCar);
 
-        coinGeo = new THREE.CylinderGeometry(0.55, 0.55, 0.16, 18);
+        coinGeo = new THREE.CylinderGeometry(0.6, 0.6, 0.18, 18);
         coinGeo.rotateX(Math.PI / 2);
         coinMat = new THREE.MeshStandardMaterial({
-          color: 0xfbbf24,
-          emissive: 0xb45309,
-          emissiveIntensity: 0.4,
-          metalness: 0.8,
-          roughness: 0.2
+          color: 0xfacc15,
+          emissive: 0xca8a04,
+          emissiveIntensity: 0.35,
+          metalness: 0.6,
+          roughness: 0.25
         });
 
         threeReady = true;
@@ -438,7 +468,7 @@
 
       if (Math.random() < 0.7) {
         const coin = new THREE.Mesh(coinGeo, coinMat);
-        coin.position.set(LANES[openLane], 0.9, -115);
+        coin.position.set(LANES[openLane], 0.95, -165);
         scene.add(coin);
         coins.push(coin);
       }
@@ -448,7 +478,7 @@
         const laneIdx = availableLanes[i];
         const color = enemyColors[Math.floor(Math.random() * enemyColors.length)];
         const enemy = createCar(color, false);
-        enemy.position.set(LANES[laneIdx], 0, -115 - (Math.random() * 6));
+        enemy.position.set(LANES[laneIdx], 0, -165 - (Math.random() * 8));
         scene.add(enemy);
         enemies.push(enemy);
       }
@@ -558,11 +588,16 @@
 
         laneLines.forEach(line => {
           line.position.z += currentSpeed;
-          if (line.position.z > 14) line.position.z -= 152;
+          if (line.position.z > 16) line.position.z -= 221;
+        });
+
+        scenery.forEach(item => {
+          item.position.z += currentSpeed;
+          if (item.position.z > 18) item.position.z -= 216;
         });
 
         spawnTimer += currentSpeed;
-        if (spawnTimer > 34) {
+        if (spawnTimer > 36) {
           spawnWave();
           spawnTimer = 0;
         }
