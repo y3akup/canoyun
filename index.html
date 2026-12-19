@@ -285,8 +285,8 @@
       bottom: 12px;
       left: 12px;
       right: 12px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.55);
       color: #bae6fd;
       padding: 7px 12px;
       border-radius: 10px;
@@ -294,6 +294,7 @@
       z-index: 40;
       text-align: center;
       pointer-events: none;
+      word-break: break-word;
     }
   </style>
 </head>
@@ -361,24 +362,29 @@
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script>
+    const diagEl = document.getElementById('diag-banner');
+    function setDiag(msg) {
+      if (diagEl) diagEl.textContent = msg;
+    }
+
+    window.addEventListener('error', (e) => {
+      setDiag('WIN ERR: ' + (e.message || 'Bilinmeyen hata'));
+    });
+
     const MODEL_BASE_PATH = './';
-    // Depoda bulunan GLB dosyaları
     const GLB_VEHICLES = [
       { id: 'tractor', label: '🚜 Traktör (GLB)', file: 'tractor.glb', color: 0x65a30d }
     ];
-
-    // Ek 3D yedek seçenekler (yeni GLB yüklenene kadar seçilebilir)
     const EXTRA_3D_VEHICLES = [
       { id: 'race-3d', label: '🏎️ Kırmızı Yarış', file: null, color: 0xdc2626 },
       { id: 'police-3d', label: '🚓 Polis Arabası', file: null, color: 0x1d4ed8 },
       { id: 'truck-3d', label: '🚚 Kamyon', file: null, color: 0xea580c }
     ];
-
     const ALL_OPTIONS = [...GLB_VEHICLES, ...EXTRA_3D_VEHICLES];
+
     let selectedOptionId = ALL_OPTIONS[0].id;
     const loadedTemplates = new Map();
 
-    const diagEl = document.getElementById('diag-banner');
     const carPickerEl = document.getElementById('car-picker');
     const modelStatusEl = document.getElementById('model-status');
     const crashFlash = document.getElementById('crash-flash');
@@ -387,10 +393,6 @@
     const nitroCountEl = document.getElementById('nitro-count-el');
     const nitroBarFill = document.getElementById('nitro-bar-fill');
     const nitroHintBanner = document.getElementById('nitro-hint-banner');
-
-    function setDiag(msg) {
-      if (diagEl) diagEl.textContent = msg;
-    }
 
     function getSelectedOption() {
       return ALL_OPTIONS.find(v => v.id === selectedOptionId) || ALL_OPTIONS[0];
@@ -734,6 +736,31 @@
       return car;
     }
 
+    function inspectTractorGlb() {
+      const url = MODEL_BASE_PATH + 'tractor.glb';
+      fetch(url)
+        .then(async (res) => {
+          const buf = await res.arrayBuffer();
+          const view = new DataView(buf);
+          const magic = new TextDecoder().decode(new Uint8Array(buf.slice(0, 4)));
+          if (magic !== 'glTF' || buf.byteLength < 20) {
+            setDiag(`Başlık hatalı: HTTP ${res.status}, ${buf.byteLength}B, magic=${magic}`);
+            return;
+          }
+          const jsonLen = view.getUint32(12, true);
+          const jsonStr = new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen));
+          const gltfJson = JSON.parse(jsonStr);
+          const exts = (gltfJson.extensionsRequired || []).join(',') || 'yok';
+          const imgs = (gltfJson.images || []).map((img, i) => {
+            const mime = img.mimeType || 'mimeYok';
+            const src = img.uri ? `uri:${img.uri}` : `bv:${img.bufferView}`;
+            return `#${i}:${mime}/${src}`;
+          });
+          setDiag(`ext=[${exts}] imgs=[${imgs.join(' | ') || 'yok'}]`);
+        })
+        .catch((err) => setDiag(`Fetch hatası: ${err.message}`));
+    }
+
     function loadDepoModels() {
       if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
         setDiag('GLTFLoader yüklenemedi; 3D araçlar aktif.');
@@ -757,7 +784,9 @@
           undefined,
           (err) => {
             updateModelStatusText();
-            setDiag(`${item.file} yüklenemedi: ${(err && err.message) || 'hata'}`);
+            const msg = (err && err.message) || 'decode hatası';
+            setDiag(`${item.file} GLTFLoader hatası: ${msg}`);
+            inspectTractorGlb();
           }
         );
       });
@@ -789,18 +818,6 @@
     }
 
     function createRandomTrafficCar(fallbackColor) {
-      const otherGlbs = GLB_VEHICLES.filter(v => v.id !== selectedOptionId && loadedTemplates.has(v.file));
-      if (otherGlbs.length > 0 && Math.random() < 0.35) {
-        const chosen = otherGlbs[Math.floor(Math.random() * otherGlbs.length)];
-        const wrapper = new THREE.Group();
-        if (shadowTex) {
-          const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.6), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
-          shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.02; wrapper.add(shadow);
-        }
-        wrapper.add(loadedTemplates.get(chosen.file).clone(true));
-        wrapper.userData.wheels = [];
-        return wrapper;
-      }
       return createProceduralCar(fallbackColor, false, Math.random() < 0.25 ? 'truck-3d' : 'sedan');
     }
 
@@ -1130,31 +1147,8 @@
 
     renderCarPicker();
     initThree();
+    inspectTractorGlb();
     requestAnimationFrame(animate);
   </script>
 </body>
 </html>
-    function inspectTractorGlb() {
-      const url = MODEL_BASE_PATH + 'tractor.glb';
-      fetch(url)
-        .then(async (res) => {
-          const buf = await res.arrayBuffer();
-          const view = new DataView(buf);
-          const magic = new TextDecoder().decode(new Uint8Array(buf.slice(0, 4)));
-          if (magic !== 'glTF' || buf.byteLength < 20) {
-            setDiag(`Başlık hatalı: HTTP ${res.status}, ${buf.byteLength}B, magic=${magic}`);
-            return;
-          }
-          const jsonLen = view.getUint32(12, true);
-          const jsonStr = new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen));
-          const gltfJson = JSON.parse(jsonStr);
-          const exts = (gltfJson.extensionsRequired || []).join(',') || 'yok';
-          const imgs = (gltfJson.images || []).map((img, i) => {
-            const mime = img.mimeType || 'mimeYok';
-            const src = img.uri ? `uri:${img.uri}` : `bv:${img.bufferView}`;
-            return `#${i}:${mime}/${src}`;
-          });
-          setDiag(`ext=[${exts}] imgs=[${imgs.join(' | ') || 'yok'}]`);
-        })
-        .catch((err) => setDiag(`Fetch hatası: ${err.message}`));
-    }
