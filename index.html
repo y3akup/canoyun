@@ -1134,3 +1134,27 @@
   </script>
 </body>
 </html>
+    function inspectTractorGlb() {
+      const url = MODEL_BASE_PATH + 'tractor.glb';
+      fetch(url)
+        .then(async (res) => {
+          const buf = await res.arrayBuffer();
+          const view = new DataView(buf);
+          const magic = new TextDecoder().decode(new Uint8Array(buf.slice(0, 4)));
+          if (magic !== 'glTF' || buf.byteLength < 20) {
+            setDiag(`Başlık hatalı: HTTP ${res.status}, ${buf.byteLength}B, magic=${magic}`);
+            return;
+          }
+          const jsonLen = view.getUint32(12, true);
+          const jsonStr = new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen));
+          const gltfJson = JSON.parse(jsonStr);
+          const exts = (gltfJson.extensionsRequired || []).join(',') || 'yok';
+          const imgs = (gltfJson.images || []).map((img, i) => {
+            const mime = img.mimeType || 'mimeYok';
+            const src = img.uri ? `uri:${img.uri}` : `bv:${img.bufferView}`;
+            return `#${i}:${mime}/${src}`;
+          });
+          setDiag(`ext=[${exts}] imgs=[${imgs.join(' | ') || 'yok'}]`);
+        })
+        .catch((err) => setDiag(`Fetch hatası: ${err.message}`));
+    }
