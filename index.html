@@ -1160,3 +1160,38 @@
 
 </body>
 </html>
+    function loadVehicleCatalog() {
+      if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
+        showError('GLTFLoader YOK (CDN engelli veya yüklenemedi).');
+        updateModelStatusText();
+        return;
+      }
+      const loader = new THREE.GLTFLoader();
+      let shown = false;
+
+      VEHICLE_CATALOG.forEach((item) => {
+        const url = MODEL_BASE_PATH + item.file;
+        loader.load(
+          url,
+          (gltf) => {
+            try {
+              loadedTemplates.set(item.file, normalizeGltfModel(gltf.scene, 3.75));
+              if (item.file === selectedPlayerFile) swapPlayerCarToSelected();
+              updateModelStatusText();
+            } catch (e) {
+              if (!shown) { shown = true; showError(item.file + ' normalize hatası: ' + e.message); }
+            }
+          },
+          undefined,
+          (err) => {
+            failedGlbCount++;
+            updateModelStatusText();
+            if (!shown) {
+              shown = true;
+              const msg = (err && (err.message || err.target?.status)) || String(err);
+              showError(item.file + ' yüklenemedi -> ' + msg);
+            }
+          }
+        );
+      });
+    }
