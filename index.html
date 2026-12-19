@@ -201,17 +201,17 @@
       display: flex;
       flex-wrap: wrap;
       justify-content: center;
-      gap: 6px;
-      max-width: 520px;
-      margin-bottom: 14px;
+      gap: 8px;
+      max-width: 480px;
+      margin-bottom: 16px;
     }
     .car-option {
       background: rgba(255, 255, 255, 0.09);
       border: 2px solid rgba(255, 255, 255, 0.2);
       color: #f8fafc;
-      padding: 7px 11px;
+      padding: 9px 15px;
       border-radius: 10px;
-      font-size: 12px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
@@ -286,8 +286,8 @@
       left: 12px;
       right: 12px;
       background: rgba(15, 23, 42, 0.9);
-      border: 1px solid rgba(250, 204, 21, 0.45);
-      color: #fef08a;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
       padding: 7px 12px;
       border-radius: 10px;
       font-size: 11px;
@@ -309,7 +309,7 @@
       <div class="hud-box">
         <div class="hud-label">Skor</div>
         <div class="hud-value" id="score-el">0</div>
-        <div class="hud-sub" id="model-status">GLB: Yükleniyor...</div>
+        <div class="hud-sub" id="model-status">Araç: Yükleniyor...</div>
       </div>
       <div class="hud-box">
         <div class="hud-label">Altın</div>
@@ -339,7 +339,7 @@
 
   <div id="overlay">
     <h1 id="overlay-title">OTOYOL SÜRÜŞÜ</h1>
-    <p id="overlay-desc">Aracını seç, kalan araçlar trafikte rastgele çıksın. Her 10 altında 3 sn Nitro kazan!</p>
+    <p id="overlay-desc">Aracını seç, yoldaki altınları topla. Her 10 altında 3 sn Nitro kazan!</p>
 
     <div class="picker-label">Aracını Seç</div>
     <div id="car-picker"></div>
@@ -356,34 +356,27 @@
     </div>
   </div>
 
-  <div id="diag-banner">GLB kontrol ediliyor...</div>
+  <div id="diag-banner">tractor.glb kontrol ediliyor...</div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <script>
     const MODEL_BASE_PATH = './';
-    const VEHICLE_CATALOG = [
-      { id: 'race', label: '🏎️ Yarış', file: 'race.glb', color: 0xdc2626 },
-      { id: 'race-future', label: '🚀 Gelecek Yarış', file: 'race-future.glb', color: 0x2563eb },
-      { id: 'hatchback-sports', label: '🚗 Spor Hatchback', file: 'hatchback-sports.glb', color: 0xea580c },
-      { id: 'sedan-sports', label: '🚘 Spor Sedan', file: 'sedan-sports.glb', color: 0x16a34a },
-      { id: 'sedan', label: '🚙 Sedan', file: 'sedan.glb', color: 0x0284c7 },
-      { id: 'suv-luxury', label: '✨ Lüks SUV', file: 'suv-luxury.glb', color: 0x9333ea },
-      { id: 'suv', label: '🚙 SUV', file: 'suv.glb', color: 0x475569 },
-      { id: 'taxi', label: '🚕 Taksi', file: 'taxi.glb', color: 0xeab308 },
-      { id: 'police', label: '🚓 Polis', file: 'police.glb', color: 0x1d4ed8 },
-      { id: 'ambulance', label: '🚑 Ambulans', file: 'ambulance.glb', color: 0xf8fafc },
-      { id: 'firetruck', label: '🚒 İtfaiye', file: 'firetruck.glb', color: 0xb91c1c },
-      { id: 'van', label: '🚐 Minibüs', file: 'van.glb', color: 0x0d9488 },
-      { id: 'truck', label: '🚚 Kamyon', file: 'truck.glb', color: 0x334155 },
-      { id: 'garbage-truck', label: '🗑️ Çöp Kamyonu', file: 'garbage-truck.glb', color: 0x15803d },
-      { id: 'tractor', label: '🚜 Traktör', file: 'tractor.glb', color: 0x65a30d }
+    // Depoda bulunan GLB dosyaları
+    const GLB_VEHICLES = [
+      { id: 'tractor', label: '🚜 Traktör (GLB)', file: 'tractor.glb', color: 0x65a30d }
     ];
 
-    let selectedPlayerFile = VEHICLE_CATALOG[0].file;
+    // Ek 3D yedek seçenekler (yeni GLB yüklenene kadar seçilebilir)
+    const EXTRA_3D_VEHICLES = [
+      { id: 'race-3d', label: '🏎️ Kırmızı Yarış', file: null, color: 0xdc2626 },
+      { id: 'police-3d', label: '🚓 Polis Arabası', file: null, color: 0x1d4ed8 },
+      { id: 'truck-3d', label: '🚚 Kamyon', file: null, color: 0xea580c }
+    ];
+
+    const ALL_OPTIONS = [...GLB_VEHICLES, ...EXTRA_3D_VEHICLES];
+    let selectedOptionId = ALL_OPTIONS[0].id;
     const loadedTemplates = new Map();
-    let okGlbCount = 0;
-    let failGlbCount = 0;
 
     const diagEl = document.getElementById('diag-banner');
     const carPickerEl = document.getElementById('car-picker');
@@ -399,27 +392,27 @@
       if (diagEl) diagEl.textContent = msg;
     }
 
-    function getSelectedVehicleMeta() {
-      return VEHICLE_CATALOG.find(v => v.file === selectedPlayerFile) || VEHICLE_CATALOG[0];
+    function getSelectedOption() {
+      return ALL_OPTIONS.find(v => v.id === selectedOptionId) || ALL_OPTIONS[0];
     }
 
     function updateModelStatusText() {
-      const chosen = getSelectedVehicleMeta();
-      const tag = loadedTemplates.has(chosen.file) ? 'GLB' : '3D';
-      modelStatusEl.textContent = `${chosen.file.replace('.glb', '')} (${tag}) • ${okGlbCount}/${VEHICLE_CATALOG.length}`;
+      const chosen = getSelectedOption();
+      const isGlbReady = chosen.file && loadedTemplates.has(chosen.file);
+      modelStatusEl.textContent = `${chosen.label.replace(/^[^\s]+\s/, '')} (${isGlbReady ? 'GLB' : '3D'})`;
     }
 
     function renderCarPicker() {
       carPickerEl.innerHTML = '';
-      VEHICLE_CATALOG.forEach((item) => {
+      ALL_OPTIONS.forEach((item) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'car-option' + (item.file === selectedPlayerFile ? ' selected' : '');
+        btn.className = 'car-option' + (item.id === selectedOptionId ? ' selected' : '');
         btn.textContent = item.label;
         btn.addEventListener('click', (e) => {
           e.preventDefault();
           e.stopPropagation();
-          selectedPlayerFile = item.file;
+          selectedOptionId = item.id;
           renderCarPicker();
           swapPlayerCarToSelected();
           updateModelStatusText();
@@ -682,7 +675,7 @@
     let coinGeo = null, coinMat = null, shadowTex = null, particleGeo = null, rampTex = null;
     const enemyColors = [0x0284c7, 0xea580c, 0x7c3aed, 0xca8a04, 0x0d9488, 0x475569];
 
-    function normalizeGltfModel(root, targetLength = 3.75) {
+    function normalizeGltfModel(root, targetLength = 3.6) {
       root.traverse((obj) => {
         if (obj.isMesh && obj.material) {
           obj.material.side = THREE.DoubleSide;
@@ -716,7 +709,7 @@
       const paintMat = new THREE.MeshStandardMaterial({ color: bodyColor, metalness: 0.55, roughness: 0.24 });
       const trimMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.45, roughness: 0.45 });
       const glassMat = new THREE.MeshStandardMaterial({ color: 0x0c192e, metalness: 0.88, roughness: 0.08 });
-      const isTall = ['truck', 'garbage-truck', 'firetruck', 'ambulance', 'van'].includes(kind);
+      const isTall = kind === 'truck-3d';
       const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.86, isTall ? 1.35 : 0.56, 3.7), paintMat);
       chassis.position.y = isTall ? 0.92 : 0.52;
       bodyGroup.add(chassis);
@@ -741,33 +734,30 @@
       return car;
     }
 
-    function loadVehicleCatalog() {
+    function loadDepoModels() {
       if (typeof THREE === 'undefined' || typeof THREE.GLTFLoader !== 'function') {
-        setDiag('GLB dokuları decode edilemedi; 3D araçlar aktif.');
+        setDiag('GLTFLoader yüklenemedi; 3D araçlar aktif.');
         updateModelStatusText();
         return;
       }
       const loader = new THREE.GLTFLoader();
-      VEHICLE_CATALOG.forEach((item) => {
+      GLB_VEHICLES.forEach((item) => {
         loader.load(
           MODEL_BASE_PATH + item.file,
           (gltf) => {
             try {
-              loadedTemplates.set(item.file, normalizeGltfModel(gltf.scene, 3.75));
-              okGlbCount++;
-              if (item.file === selectedPlayerFile) swapPlayerCarToSelected();
+              loadedTemplates.set(item.file, normalizeGltfModel(gltf.scene, 3.6));
+              if (getSelectedOption().file === item.file) swapPlayerCarToSelected();
               updateModelStatusText();
-              setDiag(`GLB Yüklendi: ${okGlbCount}/${VEHICLE_CATALOG.length} • Doku hatası: ${failGlbCount}`);
-            } catch (_) {
-              failGlbCount++;
-              updateModelStatusText();
+              setDiag(`${item.file} başarıyla yüklendi!`);
+            } catch (e) {
+              setDiag(`${item.file} işleme hatası: ${e.message}`);
             }
           },
           undefined,
-          () => {
-            failGlbCount++;
+          (err) => {
             updateModelStatusText();
-            setDiag(`GLB Yüklendi: ${okGlbCount}/${VEHICLE_CATALOG.length} • Doku hatası: ${failGlbCount} (3D araçlar yedek olarak aktif)`);
+            setDiag(`${item.file} yüklenemedi: ${(err && err.message) || 'hata'}`);
           }
         );
       });
@@ -779,8 +769,8 @@
       const oldRot = playerCar.rotation.clone();
       scene.remove(playerCar);
 
-      const meta = getSelectedVehicleMeta();
-      const template = loadedTemplates.get(selectedPlayerFile);
+      const meta = getSelectedOption();
+      const template = meta.file ? loadedTemplates.get(meta.file) : null;
       const wrapper = new THREE.Group();
       if (template) {
         wrapper.add(template.clone(true));
@@ -799,11 +789,9 @@
     }
 
     function createRandomTrafficCar(fallbackColor) {
-      const trafficPool = VEHICLE_CATALOG
-        .filter(v => v.file !== selectedPlayerFile && loadedTemplates.has(v.file));
-
-      if (trafficPool.length > 0) {
-        const chosen = trafficPool[Math.floor(Math.random() * trafficPool.length)];
+      const otherGlbs = GLB_VEHICLES.filter(v => v.id !== selectedOptionId && loadedTemplates.has(v.file));
+      if (otherGlbs.length > 0 && Math.random() < 0.35) {
+        const chosen = otherGlbs[Math.floor(Math.random() * otherGlbs.length)];
         const wrapper = new THREE.Group();
         if (shadowTex) {
           const shadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 4.6), new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }));
@@ -813,9 +801,7 @@
         wrapper.userData.wheels = [];
         return wrapper;
       }
-      const others = VEHICLE_CATALOG.filter(v => v.file !== selectedPlayerFile);
-      const pick = others[Math.floor(Math.random() * others.length)] || { color: fallbackColor, id: 'sedan' };
-      return createProceduralCar(pick.color || fallbackColor, false, pick.id);
+      return createProceduralCar(fallbackColor, false, Math.random() < 0.25 ? 'truck-3d' : 'sedan');
     }
 
     function createRamp() {
@@ -929,7 +915,7 @@
         });
       }
 
-      const meta = getSelectedVehicleMeta();
+      const meta = getSelectedOption();
       playerCar = createProceduralCar(meta.color, true, meta.id);
       playerCar.position.set(0, 0, 2); scene.add(playerCar);
       playerWheels = playerCar.userData.wheels || [];
@@ -943,7 +929,7 @@
 
       threeReady = true;
       updateModelStatusText();
-      loadVehicleCatalog();
+      loadDepoModels();
     }
 
     function spawnWave() {
